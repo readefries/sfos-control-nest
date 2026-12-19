@@ -28,6 +28,10 @@ Page {
         PullDownMenu {
             busy: nest.busy
             MenuItem {
+                text: qsTr("Schedules")
+                onClicked: pageStack.push(Qt.resolvedUrl("SchedulesPage.qml"))
+            }
+            MenuItem {
                 text: qsTr("Settings")
                 onClicked: pageStack.push(Qt.resolvedUrl("SettingsPage.qml"))
             }

@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "scheduleclient.h"
+
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QSettings>
+#include <QTimer>
+#include <QUrl>
+
+static const char KeyBaseUrl[] = "schedules/baseUrl";
+static const char KeyApiToken[] = "schedules/apiToken";
+
+ScheduleClient::ScheduleClient(const QString &settingsPath, QObject *parent)
+    : QObject(parent)
+    , m_settings(settingsPath.isEmpty() ? new QSettings(this)
+                                        : new QSettings(settingsPath, QSettings::IniFormat, this))
+    , m_nam(new QNetworkAccessManager(this))
+{
+    // The Caddy HTTPS site on the router (real cert for nest.xs4some.nl,
+    // LAN-only via its @lan guard; AdGuard rewrites the name internally).
+    m_baseUrl = m_settings->value(QStringLiteral(KeyBaseUrl),
+                                  QStringLiteral("https://nest.xs4some.nl")).toString();
+    m_apiToken = m_settings->value(QStringLiteral(KeyApiToken)).toString();
+}
+
+void ScheduleClient::setBaseUrl(const QString &baseUrl)
+{
+    QString url = baseUrl.trimmed();
+    while (url.endsWith(QLatin1Char('/')))
+        url.chop(1);
+    if (url == m_baseUrl)
+        return;
+    m_baseUrl = url;
+    m_settings->setValue(QStringLiteral(KeyBaseUrl), m_baseUrl);
+    emit settingsChanged();
+}
+
+void ScheduleClient::setApiToken(const QString &apiToken)
+{
+    if (apiToken == m_apiToken)
+        return;
+    m_apiToken = apiToken;
+    m_settings->setValue(QStringLiteral(KeyApiToken), m_apiToken);
+    emit settingsChanged();
+}
+
+void ScheduleClient::refresh()
+{
+    get(QStringLiteral("/schedules"));
+    get(QStringLiteral("/status"));
+}
+
+void ScheduleClient::addSchedule(const QVariantMap &entry)
+{
+    send(QStringLiteral("POST"), QStringLiteral("/schedules"), entry);
+}
+
+void ScheduleClient::updateSchedule(const QString &name, const QVariantMap &entry)
+{
+    send(QStringLiteral("PUT"), QStringLiteral("/schedules/") + name, entry);
+}
+
+void ScheduleClient::removeSchedule(const QString &name)
+{
+    send(QStringLiteral("DELETE"), QStringLiteral("/schedules/") + name, QVariantMap());
+}
+
+void ScheduleClient::get(const QString &path)
+{
+    QNetworkRequest request(QUrl(m_baseUrl + path));
+    if (!m_apiToken.isEmpty())
+        request.setRawHeader("Authorization", "Bearer " + m_apiToken.toUtf8());
+    QNetworkReply *reply = m_nam->get(request);
+    handleReply(reply, QStringLiteral("refresh"));
+}
+
+void ScheduleClient::send(const QString &method, const QString &path, const QVariantMap &body)
+{
+    QNetworkRequest request(QUrl(m_baseUrl + path));
+    request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    if (!m_apiToken.isEmpty())
+        request.setRawHeader("Authorization", "Bearer " + m_apiToken.toUtf8());
+    const QJsonObject obj = QJsonObject::fromVariantMap(body);
+    QNetworkReply *reply = m_nam->sendCustomRequest(request, method.toLatin1(),
+                                                    QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    handleReply(reply, QStringLiteral("refresh"));
+}
+
+void ScheduleClient::handleReply(QNetworkReply *reply, const QString &doneSlot)
+{
+    Q_UNUSED(doneSlot);
+    if (!m_busy) {
+        m_busy = true;
+        emit busyChanged();
+    }
+    // A timeout Qt 5.6 doesn't have on QNetworkRequest.
+    QTimer *timeout = new QTimer(reply);
+    timeout->setSingleShot(true);
+    timeout->setInterval(15000);
+    connect(timeout, &QTimer::timeout, reply, &QNetworkReply::abort);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        const QByteArray data = reply->readAll();
+        const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QString netError = reply->errorString();
+        if (reply->error() != QNetworkReply::NoError) {
+            m_error = netError;
+            emit errorChanged();
+            m_busy = false;
+            emit busyChanged();
+            return;
+        }
+        const QJsonDocument doc = QJsonDocument::fromJson(data);
+        const QJsonObject obj = doc.object();
+        if (httpStatus < 200 || httpStatus >= 300 || !obj.value(QStringLiteral("ok")).toBool(true)) {
+            m_error = obj.value(QStringLiteral("error")).toString(
+                        QStringLiteral("request failed (%1)").arg(httpStatus));
+            emit errorChanged();
+        } else {
+            m_error.clear();
+            emit errorChanged();
+        }
+        const QString path = reply->url().path();
+        if (path == QStringLiteral("/schedules")) {
+            m_schedules = obj.value(QStringLiteral("schedules")).toArray().toVariantList();
+            emit schedulesChanged();
+        } else if (path == QStringLiteral("/status")) {
+            m_status = obj.toVariantMap();
+            emit statusChanged();
+        }
+        m_busy = false;
+        emit busyChanged();
+    });
+}

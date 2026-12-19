@@ -8,9 +8,11 @@ QT = core network
 HEADERS += \
     nestauth.h \
     nestclient.h \
-    nesthttp.h
+    nesthttp.h \
+    scheduleclient.h
 
 SOURCES += \
     nestauth.cpp \
     nestclient.cpp \
-    nesthttp.cpp
+    nesthttp.cpp \
+    scheduleclient.cpp

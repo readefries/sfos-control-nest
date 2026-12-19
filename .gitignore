@@ -15,4 +15,3 @@ __pycache__/
 client_secret_*.json
 .nest_tokens.json
 devices.json
-.pending/

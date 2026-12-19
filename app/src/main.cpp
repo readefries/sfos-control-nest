@@ -4,6 +4,7 @@
 // the thermostat through the Smart Device Management API.
 
 #include "nestclient.h"
+#include "scheduleclient.h"
 
 #include <sailfishapp.h>
 
@@ -25,6 +26,7 @@ int main(int argc, char *argv[])
                                            QStringLiteral("use the global \"nest\""));
 
     NestClient nest;
+    ScheduleClient sched;
     QObject::connect(app.data(), &QGuiApplication::applicationStateChanged, &nest,
                      [&nest](Qt::ApplicationState state) {
         nest.setApplicationActive(state == Qt::ApplicationActive);
@@ -32,6 +34,7 @@ int main(int argc, char *argv[])
 
     QScopedPointer<QQuickView> view(SailfishApp::createView());
     view->rootContext()->setContextProperty(QStringLiteral("nest"), &nest);
+    view->rootContext()->setContextProperty(QStringLiteral("sched"), &sched);
     view->rootContext()->setContextProperty(QStringLiteral("appVersion"), app->applicationVersion());
     view->setSource(SailfishApp::pathToMainQml());
     view->show();
