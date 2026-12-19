@@ -7,6 +7,8 @@ Dialog {
     id: dialog
     property variant entry: ({})
     readonly property bool editing: entry.name !== undefined && entry.name !== ""
+    // Own copy so the buttons are reactive; written back to the entry on accept.
+    property var selectedDays: entry.days !== undefined ? entry.days.slice() : []
 
     canAccept: nameField.text.length > 0 && timeField.text.length > 0 && modeBox.currentIndex >= 0
 
@@ -100,17 +102,14 @@ Dialog {
                         { d: "sun", l: qsTr("Su") }
                     ]
                     delegate: Button {
-                        property bool on: dialog.entry.days === undefined
-                                         || dialog.entry.days.indexOf(modelData.d) >= 0
                         text: modelData.l
-                        highlighted: on
-                        onClicked: on = !on
-                        onOnChanged: {
-                            var days = dialog.entry.days === undefined ? [] : dialog.entry.days.slice()
+                        highlighted: dialog.selectedDays.indexOf(modelData.d) >= 0
+                        onClicked: {
+                            var days = dialog.selectedDays.slice()
                             var i = days.indexOf(modelData.d)
-                            if (on && i < 0) days.push(modelData.d)
-                            if (!on && i >= 0) days.splice(i, 1)
-                            dialog.entry.days = days
+                            if (i >= 0) days.splice(i, 1)
+                            else days.push(modelData.d)
+                            dialog.selectedDays = days
                         }
                     }
                 }
@@ -123,7 +122,7 @@ Dialog {
             name: nameField.text.trim(),
             time: timeField.text.trim(),
             mode: modeBox.value,
-            days: dialog.entry.days !== undefined ? dialog.entry.days : ["mon"],
+            days: dialog.selectedDays.length > 0 ? dialog.selectedDays : ["mon"],
             ignore_when_away: awaySwitch.checked,
             enabled: enabledSwitch.checked
         }
