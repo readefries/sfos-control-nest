@@ -101,15 +101,29 @@ Dialog {
                         { d: "fri", l: qsTr("Fr") }, { d: "sat", l: qsTr("Sa") },
                         { d: "sun", l: qsTr("Su") }
                     ]
-                    delegate: Button {
-                        text: modelData.l
-                        highlighted: dialog.selectedDays.indexOf(modelData.d) >= 0
-                        onClicked: {
-                            var days = dialog.selectedDays.slice()
-                            var i = days.indexOf(modelData.d)
-                            if (i >= 0) days.splice(i, 1)
-                            else days.push(modelData.d)
-                            dialog.selectedDays = days
+                    delegate: Rectangle {
+                        width: dayLabel.width + 2 * Theme.paddingMedium
+                        height: dayLabel.height + Theme.paddingSmall
+                        radius: Theme.paddingSmall
+                        color: dialog.selectedDays.indexOf(modelData.d) >= 0
+                               ? Theme.highlightColor : "transparent"
+                        border.color: Theme.highlightColor
+                        Label {
+                            id: dayLabel
+                            anchors.centerIn: parent
+                            text: modelData.l
+                            color: dialog.selectedDays.indexOf(modelData.d) >= 0
+                                   ? Theme.primaryColor : Theme.highlightColor
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                var days = dialog.selectedDays.slice()
+                                var i = days.indexOf(modelData.d)
+                                if (i >= 0) days.splice(i, 1)
+                                else days.push(modelData.d)
+                                dialog.selectedDays = days
+                            }
                         }
                     }
                 }
