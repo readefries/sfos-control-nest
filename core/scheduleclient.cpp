@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "scheduleclient.h"
 
+#include <QBuffer>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
@@ -13,6 +15,12 @@
 static const char KeyBaseUrl[] = "schedules/baseUrl";
 static const char KeyApiToken[] = "schedules/apiToken";
 
+// QStringLiteral needs a literal; for const char[] keys use fromLatin1 (as nestclient.cpp does).
+static QString key(const char *k)
+{
+    return QString::fromLatin1(k);
+}
+
 ScheduleClient::ScheduleClient(const QString &settingsPath, QObject *parent)
     : QObject(parent)
     , m_settings(settingsPath.isEmpty() ? new QSettings(this)
@@ -21,9 +29,9 @@ ScheduleClient::ScheduleClient(const QString &settingsPath, QObject *parent)
 {
     // The Caddy HTTPS site on the router (real cert for nest.xs4some.nl,
     // LAN-only via its @lan guard; AdGuard rewrites the name internally).
-    m_baseUrl = m_settings->value(QStringLiteral(KeyBaseUrl),
+    m_baseUrl = m_settings->value(key(KeyBaseUrl),
                                   QStringLiteral("https://nest.xs4some.nl")).toString();
-    m_apiToken = m_settings->value(QStringLiteral(KeyApiToken)).toString();
+    m_apiToken = m_settings->value(key(KeyApiToken)).toString();
 }
 
 void ScheduleClient::setBaseUrl(const QString &baseUrl)
@@ -34,7 +42,7 @@ void ScheduleClient::setBaseUrl(const QString &baseUrl)
     if (url == m_baseUrl)
         return;
     m_baseUrl = url;
-    m_settings->setValue(QStringLiteral(KeyBaseUrl), m_baseUrl);
+    m_settings->setValue(key(KeyBaseUrl), m_baseUrl);
     emit settingsChanged();
 }
 
@@ -43,7 +51,7 @@ void ScheduleClient::setApiToken(const QString &apiToken)
     if (apiToken == m_apiToken)
         return;
     m_apiToken = apiToken;
-    m_settings->setValue(QStringLiteral(KeyApiToken), m_apiToken);
+    m_settings->setValue(key(KeyApiToken), m_apiToken);
     emit settingsChanged();
 }
 
@@ -84,8 +92,12 @@ void ScheduleClient::send(const QString &method, const QString &path, const QVar
     if (!m_apiToken.isEmpty())
         request.setRawHeader("Authorization", "Bearer " + m_apiToken.toUtf8());
     const QJsonObject obj = QJsonObject::fromVariantMap(body);
-    QNetworkReply *reply = m_nam->sendCustomRequest(request, method.toLatin1(),
-                                                    QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    const QByteArray payload = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+    QBuffer *buffer = new QBuffer;
+    buffer->setData(payload);
+    buffer->open(QIODevice::ReadOnly);
+    QNetworkReply *reply = m_nam->sendCustomRequest(request, method.toLatin1(), buffer);
+    connect(reply, &QNetworkReply::finished, buffer, &QObject::deleteLater);
     handleReply(reply, QStringLiteral("refresh"));
 }
 
