@@ -1,0 +1,18 @@
+*.o
+*.a
+moc_*
+*.moc
+Makefile*
+*.pro.user*
+.qmake.stash
+/build*/
+/RPMS/
+__pycache__/
+# test binaries from in-tree builds, not their sources
+/tests/*/tst_*
+!/tests/*/tst_*.cpp
+# Personal: the OAuth client, tokens and device list from tools/nest_auth.py
+client_secret_*.json
+.nest_tokens.json
+devices.json
+.pending/

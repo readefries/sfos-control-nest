@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Name=Nest Control
+Comment=Control a Nest thermostat
+Icon=harbour-nestcontrol
+Exec=harbour-nestcontrol
+
+[X-Sailjail]
+# Internet: Google's OAuth and Smart Device Management API, and the sign in listener on
+# 127.0.0.1. Downloads: to pick up the client_secret_*.json from Google Cloud.
+Permissions=Internet;Downloads
+OrganizationName=nl.readefries
+ApplicationName=harbour-nestcontrol

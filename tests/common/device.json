@@ -1,0 +1,51 @@
+{
+  "name": "enterprises/test-project/devices/thermostat-1",
+  "type": "sdm.devices.types.THERMOSTAT",
+  "assignee": "enterprises/test-project/structures/home-1/rooms/room-1",
+  "traits": {
+    "sdm.devices.traits.Info": {
+      "customName": "Nest"
+    },
+    "sdm.devices.traits.Humidity": {
+      "ambientHumidityPercent": 52
+    },
+    "sdm.devices.traits.Connectivity": {
+      "status": "ONLINE"
+    },
+    "sdm.devices.traits.Fan": {},
+    "sdm.devices.traits.ThermostatMode": {
+      "mode": "HEAT",
+      "availableModes": [
+        "HEAT",
+        "OFF"
+      ]
+    },
+    "sdm.devices.traits.ThermostatEco": {
+      "availableModes": [
+        "OFF",
+        "MANUAL_ECO"
+      ],
+      "mode": "OFF",
+      "heatCelsius": 16.771927,
+      "coolCelsius": 24.444443
+    },
+    "sdm.devices.traits.ThermostatHvac": {
+      "status": "OFF"
+    },
+    "sdm.devices.traits.Settings": {
+      "temperatureScale": "CELSIUS"
+    },
+    "sdm.devices.traits.ThermostatTemperatureSetpoint": {
+      "heatCelsius": 18.72731
+    },
+    "sdm.devices.traits.Temperature": {
+      "ambientTemperatureCelsius": 18.929993
+    }
+  },
+  "parentRelations": [
+    {
+      "parent": "enterprises/test-project/structures/home-1/rooms/room-1",
+      "displayName": "Únder"
+    }
+  ]
+}
