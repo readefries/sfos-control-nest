@@ -70,9 +70,12 @@ Page {
                 remorse.execute(qsTr("Deleting schedule"), function() { sched.removeSchedule(modelData.name) })
             }
 
+            // The whole row opens the editor; enable/disable lives there, so no
+            // switch overlaps the text and blocks the tap.
             Label {
                 x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x - enabledSwitch.width
+                width: parent.width - 2 * x
+                anchors.verticalCenter: parent.verticalCenter
                 truncationMode: TruncationMode.Fade
                 text: modelData.name + " — " + modelData.time + " " + modelData.mode
                       + (modelData.setpoint !== undefined ? " " + modelData.setpoint + "°C" : "")
@@ -83,18 +86,7 @@ Page {
                 x: Theme.horizontalPageMargin
                 font.pixelSize: Theme.fontSizeExtraSmall
                 color: Theme.secondaryColor
-                text: modelData.days.join(" ")
-            }
-            TextSwitch {
-                id: enabledSwitch
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                checked: modelData.enabled !== false
-                onClicked: {
-                    var e = modelData
-                    e.enabled = checked
-                    sched.updateSchedule(modelData.name, e)
-                }
+                text: (modelData.enabled === false ? qsTr("disabled · ") : "") + modelData.days.join(" ")
             }
             onClicked: pageStack.push(Qt.resolvedUrl("ScheduleEditDialog.qml"), { entry: modelData })
 

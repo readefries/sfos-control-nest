@@ -29,7 +29,6 @@ Dialog {
                 width: parent.width
                 label: qsTr("Name")
                 text: dialog.entry.name !== undefined ? dialog.entry.name : ""
-                enabled: !dialog.editing
                 placeholderText: qsTr("e.g. morning")
                 EnterKey.iconSource: "image://theme/icon-m-enter-next"
                 EnterKey.onClicked: timeField.focus = true
@@ -73,6 +72,13 @@ Dialog {
             }
 
             TextSwitch {
+                id: enabledSwitch
+                width: parent.width
+                text: qsTr("Enabled")
+                checked: dialog.entry.enabled !== false
+            }
+
+            TextSwitch {
                 id: awaySwitch
                 width: parent.width
                 text: qsTr("Pause when nobody is home")
@@ -82,8 +88,9 @@ Dialog {
             SectionHeader {
                 text: qsTr("Days")
             }
-            Row {
+            Flow {
                 x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
                 spacing: Theme.paddingSmall
                 Repeater {
                     model: [
@@ -118,7 +125,7 @@ Dialog {
             mode: modeBox.value,
             days: dialog.entry.days !== undefined ? dialog.entry.days : ["mon"],
             ignore_when_away: awaySwitch.checked,
-            enabled: dialog.entry.enabled !== false
+            enabled: enabledSwitch.checked
         }
         if (setpointField.visible && setpointField.text !== "")
             e.setpoint = parseFloat(setpointField.text)
