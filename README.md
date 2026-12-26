@@ -6,7 +6,7 @@ Shows and controls the thermostat (room temperature and humidity, the setpoint w
 the cover's −/+, heating on and off, eco) and edits its heating schedules.
 
 It does so through a service of your own,
-[nest-schedules](https://codeberg.org/readefries/nest-schedules), which holds the Google account, talks
+[nest-schedules](https://github.com/readefries/go-control-nest), which holds the Google account, talks
 to Google's Smart Device Management API and runs the schedules. The app knows nothing about Google. It
 asks the service every minute while it's in front, every five while only the cover shows.
 
