@@ -3,6 +3,7 @@
 #include "settingspath.h"
 
 #include <QBuffer>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -27,9 +28,11 @@ ScheduleClient::ScheduleClient(const QString &settingsPath, QObject *parent)
     , m_settings(new QSettings(settingsPath.isEmpty() ? defaultSettingsPath() : settingsPath,
                                QSettings::IniFormat, this))
     , m_nam(new QNetworkAccessManager(this))
+    , m_certificate(QFileInfo(m_settings->fileName()).absolutePath()
+                    + QStringLiteral("/client-certificate.pem"))
 {
-    // The Caddy HTTPS site on the router (real cert for nest.xs4some.nl,
-    // LAN-only via its @lan guard; AdGuard rewrites the name internally).
+    // A Caddy HTTPS site with a real certificate. It lets in the LAN, where AdGuard rewrites
+    // the name, and from outside only the client certificates it knows.
     m_baseUrl = m_settings->value(key(KeyBaseUrl),
                                   QStringLiteral("https://nest.xs4some.nl")).toString();
     m_apiToken = m_settings->value(key(KeyApiToken)).toString();
@@ -56,6 +59,23 @@ void ScheduleClient::setApiToken(const QString &apiToken)
     emit settingsChanged();
 }
 
+QString ScheduleClient::importCertificate(const QString &path, const QString &password)
+{
+    const QString error = m_certificate.import(path, password);
+    if (error.isEmpty()) {
+        m_nam->clearAccessCache();  // also drops the connections made without it
+        emit certificateChanged();
+    }
+    return error;
+}
+
+void ScheduleClient::removeCertificate()
+{
+    m_certificate.remove();
+    m_nam->clearAccessCache();
+    emit certificateChanged();
+}
+
 void ScheduleClient::refresh()
 {
     get(QStringLiteral("/schedules"));
@@ -77,21 +97,25 @@ void ScheduleClient::removeSchedule(const QString &name)
     send(QStringLiteral("DELETE"), QStringLiteral("/schedules/") + name, QVariantMap());
 }
 
-void ScheduleClient::get(const QString &path)
+QNetworkRequest ScheduleClient::request(const QString &path) const
 {
     QNetworkRequest request(QUrl(m_baseUrl + path));
+    request.setSslConfiguration(m_certificate.sslConfiguration());
     if (!m_apiToken.isEmpty())
         request.setRawHeader("Authorization", "Bearer " + m_apiToken.toUtf8());
-    QNetworkReply *reply = m_nam->get(request);
+    return request;
+}
+
+void ScheduleClient::get(const QString &path)
+{
+    QNetworkReply *reply = m_nam->get(request(path));
     handleReply(reply, QStringLiteral("refresh"));
 }
 
 void ScheduleClient::send(const QString &method, const QString &path, const QVariantMap &body)
 {
-    QNetworkRequest request(QUrl(m_baseUrl + path));
+    QNetworkRequest request = this->request(path);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
-    if (!m_apiToken.isEmpty())
-        request.setRawHeader("Authorization", "Bearer " + m_apiToken.toUtf8());
     const QJsonObject obj = QJsonObject::fromVariantMap(body);
     const QByteArray payload = QJsonDocument(obj).toJson(QJsonDocument::Compact);
     QBuffer *buffer = new QBuffer;
@@ -120,7 +144,11 @@ void ScheduleClient::handleReply(QNetworkReply *reply, const QString &doneSlot)
         const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QString netError = reply->errorString();
         if (reply->error() != QNetworkReply::NoError) {
-            m_error = netError;
+            // The daemon itself answers 401 for a wrong token; 403 is Caddy, in front of it.
+            m_error = httpStatus == 401 ? tr("The schedule service doesn't accept the API token")
+                    : httpStatus != 403 ? netError
+                    : m_certificate.isNull() ? tr("Away from home this needs a client certificate")
+                                             : tr("The server doesn't accept this client certificate");
             emit errorChanged();
             m_busy = false;
             emit busyChanged();

@@ -34,7 +34,7 @@ the address it ended on into the app.
 |---------|------|
 | `core/` | Static library, Qt Core/Network only, so it's testable on its own. |
 | `app/`  | `harbour-nestcontrol`, the Silica UI. Sailjail permissions: `Internet`, `Downloads`. |
-| `tests/`| Qt Test suite for `core`, against a pretend Google (`tests/common/fakegoogle.h`). |
+| `tests/`| Qt Test suite for `core`, against a pretend Google (`tests/common/fakegoogle.h`) and a TLS server that wants a client certificate (`fakemtls.h`, with throwaway keys from `mtls/generate.sh`). |
 | `tools/nest_auth.py` | Signs in and talks to the API from the command line, to try things out. |
 
 What's in `core/`:
@@ -46,6 +46,10 @@ What's in `core/`:
   finds the first thermostat shared with the app, polls it, and sends commands. Changes show
   right away and are held for a while after the command, since the API reports the old value for
   a moment; a dragged setpoint is sent once it stops moving. A 401 gets a new token and one retry.
+- `ScheduleClient`: what QML sees as `sched`, the schedules of the nest-schedules daemon.
+- `ClientCert`: the client certificate (mutual TLS) for the server in front of that daemon, imported
+  from a `.p12` in Downloads, so that schedules work away from home without a VPN. Google never
+  gets to see it.
 - `NestHttp`: reads Google's two error shapes, and a timeout Qt 5.6 doesn't have.
 
 Sailfish OS ships Qt 5.6: don't use newer Qt APIs.

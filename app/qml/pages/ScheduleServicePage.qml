@@ -7,6 +7,13 @@ Page {
     id: page
     allowedOrientations: Orientation.All
 
+    property string certificateFile: sched.findCertificateFile()
+    property string certificateError
+
+    RemorsePopup {
+        id: remorse
+    }
+
     SilicaFlickable {
         anchors.fill: parent
         contentHeight: column.height + Theme.paddingLarge
@@ -55,6 +62,76 @@ Page {
                 color: Theme.secondaryHighlightColor
                 text: qsTr("The daemon runs as a container on the router and executes the " +
                            "schedules against the thermostat through Google's API.")
+            }
+
+            SectionHeader {
+                text: qsTr("Client certificate")
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                font.pixelSize: Theme.fontSizeExtraSmall
+                color: Theme.secondaryHighlightColor
+                text: qsTr("Lets the app in away from home, without a VPN. Put the .p12 file in " +
+                           "Downloads; it can be deleted after importing.")
+            }
+            DetailItem {
+                visible: sched.certificateName !== ""
+                label: qsTr("Certificate")
+                value: sched.certificateName
+            }
+            DetailItem {
+                visible: sched.certificateName !== ""
+                label: qsTr("Valid until")
+                value: Qt.formatDate(sched.certificateExpiry, Qt.DefaultLocaleLongDate)
+            }
+            DetailItem {
+                visible: page.certificateFile !== ""
+                label: qsTr("Found")
+                value: page.certificateFile.split("/").pop()
+            }
+            PasswordField {
+                id: passwordField
+                visible: page.certificateFile !== ""
+                width: parent.width
+                label: qsTr("Password of the file")
+                placeholderText: label
+                onTextChanged: page.certificateError = ""
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                visible: text !== ""
+                wrapMode: Text.Wrap
+                color: Theme.errorColor
+                font.pixelSize: Theme.fontSizeSmall
+                text: page.certificateError
+            }
+            ButtonLayout {
+                Button {
+                    visible: page.certificateFile !== ""
+                    enabled: passwordField.text !== ""
+                    text: qsTr("Import")
+                    onClicked: {
+                        var error = sched.importCertificate(page.certificateFile, passwordField.text)
+                        passwordField.text = ""
+                        page.certificateError = error
+                        if (error === "")
+                            sched.refresh()
+                    }
+                }
+                Button {
+                    visible: sched.certificateName !== ""
+                    text: qsTr("Remove")
+                    onClicked: remorse.execute(qsTr("Removing certificate"),
+                                               function() { sched.removeCertificate() })
+                }
+                Button {
+                    visible: page.certificateFile === ""
+                    text: qsTr("Look again")
+                    onClicked: page.certificateFile = sched.findCertificateFile()
+                }
             }
         }
     }

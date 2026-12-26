@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "fakegoogle.h"
+#include "fakemtls.h"
 
 #include "nestauth.h"
 #include "nestclient.h"
+#include "scheduleclient.h"
 
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -404,7 +406,107 @@ private slots:
         QVERIFY(nest->readClientSecretFile(file(QStringLiteral("missing.json")))
                 .contains(QStringLiteral("error")));
     }
+
+    void clientCertificateOpensSchedules()
+    {
+        // Trust the pretend server, as the phone trusts the real one's certificate.
+        QSslConfiguration trusting = QSslConfiguration::defaultConfiguration();
+        trusting.setCaCertificates(QList<QSslCertificate>() << FakeMtlsServer::load("server.pem"));
+        QSslConfiguration::setDefaultConfiguration(trusting);
+        const QString p12 = QStringLiteral(FIXTURE_DIR "/mtls/client.p12");
+        const QString password = QStringLiteral("test");
+        const QString settings = file(QStringLiteral("schedules.ini"));
+        const QString stored = file(QStringLiteral("client-certificate.pem"));
+        FakeMtls server;
+        {
+            ScheduleClient sched(settings);
+            sched.setBaseUrl(server.url());
+            sched.refresh();
+            QTRY_VERIFY(!sched.error().isEmpty());
+            QVERIFY2(sched.error().contains(QStringLiteral("needs a client certificate")), qPrintable(sched.error()));
+            QTRY_COMPARE(server.requests().size(), 2);
+            QTRY_VERIFY(!sched.busy());
+            QCOMPARE(server.certificates(), QStringList() << QString() << QString());
+
+            QVERIFY(!sched.importCertificate(p12, QStringLiteral("wrong")).isEmpty());
+            QVERIFY(!sched.importCertificate(file(QStringLiteral("missing.p12")), password).isEmpty());
+            QVERIFY(sched.certificateName().isEmpty());
+            QVERIFY(!QFile::exists(stored));
+
+            // Right after the 403, so the connections without the certificate are still open.
+            QCOMPARE(sched.importCertificate(p12, password), QString());
+            QCOMPARE(sched.certificateName(), QStringLiteral("test-phone"));
+            QVERIFY(sched.certificateExpiry() > QDateTime::currentDateTime());
+            sched.refresh();
+            QTRY_VERIFY2(sched.error().contains(QStringLiteral("API token")), qPrintable(sched.error()));
+            QTRY_COMPARE(server.requests().size(), 4);
+            QCOMPARE(QStringList(server.certificates().mid(2)),
+                     QStringList() << QStringLiteral("test-phone") << QStringLiteral("test-phone"));
+            sched.setApiToken(QStringLiteral("api-token"));
+            sched.refresh();
+            QTRY_COMPARE(sched.schedules().size(), 1);
+            QTRY_COMPARE(server.requests().size(), 6);
+        }
+        const QFileDevice::Permissions others = QFileDevice::ReadGroup | QFileDevice::WriteGroup
+                | QFileDevice::ReadOther | QFileDevice::WriteOther;
+        QVERIFY(QFile::exists(stored));
+        QVERIFY(!(QFile::permissions(stored) & others));
+
+        // After a restart the very first request has it.
+        ScheduleClient again(settings);
+        again.refresh();
+        QTRY_COMPARE(again.schedules().size(), 1);
+        QCOMPARE(server.certificates().value(6), QStringLiteral("test-phone"));
+        // It goes with requests to this server only, not into the default everyone uses.
+        QVERIFY(QSslConfiguration::defaultConfiguration().localCertificate().isNull());
+
+        QTRY_COMPARE(server.requests().size(), 8);
+        QTRY_VERIFY(!again.busy());
+        again.removeCertificate();
+        QVERIFY(!QFile::exists(stored));
+        again.refresh();
+        QTRY_COMPARE(server.requests().size(), 10);
+        QCOMPARE(server.certificates().last(), QString());
+    }
+
+    // Anywhere else Sailjail throws it away when the app closes.
+    void settingsStayInTheAppsOwnDirectory()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        const QString own = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+        QDir(own).removeRecursively();
+        QVERIFY(own.endsWith(QStringLiteral("/nl.readefries/harbour-nestcontrol")));
+        {
+            ScheduleClient sched;
+            sched.setApiToken(QStringLiteral("api-token"));
+            QCOMPARE(sched.importCertificate(QStringLiteral(FIXTURE_DIR "/mtls/client.p12"),
+                                             QStringLiteral("test")), QString());
+            NestClient nest;
+            nest.setCredentials(QStringLiteral("project"), QStringLiteral("client"), QStringLiteral("secret"));
+        }
+        ScheduleClient sched;
+        NestClient nest;
+        QCOMPARE(sched.apiToken(), QStringLiteral("api-token"));
+        QCOMPARE(sched.certificateName(), QStringLiteral("test-phone"));
+        QCOMPARE(nest.projectId(), QStringLiteral("project"));
+        QCOMPARE(QDir(own).entryList(QDir::Files, QDir::Name),
+                 QStringList() << QStringLiteral("client-certificate.pem") << QStringLiteral("nestcontrol.conf"));
+        QDir(own).removeRecursively();
+        QStandardPaths::setTestModeEnabled(false);
+    }
 };
 
-QTEST_GUILESS_MAIN(TestNestControl)
+int main(int argc, char *argv[])
+{
+    QCoreApplication app(argc, argv);
+    // As in app/src/main.cpp; the settings directory comes from these.
+    app.setOrganizationName(QStringLiteral("nl.readefries"));
+    app.setApplicationName(QStringLiteral("harbour-nestcontrol"));
+    if (app.arguments().contains(QLatin1String(FakeMtls::serveOption()))) {
+        FakeMtlsServer server;
+        return app.exec();
+    }
+    TestNestControl test;
+    return QTest::qExec(&test, argc, argv);
+}
 #include "tst_nestcontrol.moc"

@@ -9,5 +9,5 @@ QT = core network testlib
 
 DEFINES += FIXTURE_DIR=\\\"$$PWD/../common\\\"
 INCLUDEPATH += ../common
-HEADERS += ../common/fakegoogle.h
+HEADERS += ../common/fakegoogle.h ../common/fakemtls.h
 SOURCES += tst_nestcontrol.cpp

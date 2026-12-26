@@ -6,6 +6,7 @@ CONFIG += staticlib
 QT = core network
 
 HEADERS += \
+    clientcert.h \
     nestauth.h \
     nestclient.h \
     nesthttp.h \
@@ -13,6 +14,7 @@ HEADERS += \
     settingspath.h
 
 SOURCES += \
+    clientcert.cpp \
     nestauth.cpp \
     nestclient.cpp \
     nesthttp.cpp \
