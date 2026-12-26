@@ -19,6 +19,7 @@ DISTFILES += \
     qml/icons/cover-plus.svg \
     qml/icons/flame.svg \
     qml/icons/leaf.svg \
+    qml/pages/ScheduleEditDialog.qml \
+    qml/pages/SchedulesPage.qml \
     qml/pages/SettingsPage.qml \
-    qml/pages/SetupPage.qml \
     qml/pages/ThermostatPage.qml

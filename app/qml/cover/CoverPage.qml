@@ -9,8 +9,8 @@ CoverBackground {
 
     CoverPlaceholder {
         visible: !nest.loaded
-        text: nest.signedIn ? (nest.error !== "" ? qsTr("No connection") : qsTr("Loading"))
-                            : qsTr("Not signed in")
+        text: service.configured ? (nest.error !== "" ? qsTr("No connection") : qsTr("Loading"))
+                            : qsTr("Not set up")
         icon.source: "/usr/share/icons/hicolor/86x86/apps/harbour-nestcontrol.png"
     }
 
@@ -71,7 +71,7 @@ CoverBackground {
     }
 
     CoverActionList {
-        enabled: !nest.canChangeSetpoint && nest.signedIn
+        enabled: !nest.canChangeSetpoint && service.configured
         CoverAction {
             iconSource: "image://theme/icon-cover-refresh"
             onTriggered: nest.refresh()

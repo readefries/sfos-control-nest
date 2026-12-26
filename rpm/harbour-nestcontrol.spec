@@ -17,8 +17,8 @@ Requires:       sailfishsilica-qt5 >= 0.10.9
 %description
 Control a Google Nest thermostat from Sailfish OS: see the room
 temperature and humidity, change the setpoint, and switch heating and
-eco on and off, from the app or its cover. Talks to Google's Smart
-Device Management API with your own Device Access project.
+eco on and off, from the app or its cover, and edit its schedules.
+Needs your own nest-schedules service, which talks to Google.
 
 %prep
 %autosetup -n %{name}-%{version}

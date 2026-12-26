@@ -1,42 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
-#include "nesthttp.h"
-
 #include <QDateTime>
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
 #include <QStringList>
-#include <QUrl>
 #include <QVariant>
-#include <QVariantMap>
 
-#include <functional>
-
-class NestAuth;
-class QNetworkAccessManager;
-class QSettings;
 class QTimer;
+class Service;
 
-// What QML sees as "nest": the OAuth client and sign in, and the first thermostat the user shared
-// with the app, through Google's Smart Device Management API.
+// What QML sees as "nest": the thermostat, seen and controlled through the nest-schedules daemon.
 //
-// The API has no push without Pub/Sub, so the thermostat is polled: every minute while the app is
-// in front, every five while only the cover shows. Changes show right away and stay shown while
-// the command is on its way and for a little while after, since the API reports the old value
-// for a moment. A dragged setpoint is sent once it stops moving, as the API allows only a few
-// commands a minute.
+// The thermostat is polled: every minute while the app is in front, every five while only the
+// cover shows. Changes show right away and stay shown while the command is on its way and for a
+// little while after, since Google reports the old value for a moment. A dragged setpoint is sent
+// once it stops moving, as Google allows only a few commands a minute.
 class NestClient : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool configured READ configured NOTIFY credentialsChanged)
-    Q_PROPERTY(QString projectId READ projectId NOTIFY credentialsChanged)
-    Q_PROPERTY(QString clientId READ clientId NOTIFY credentialsChanged)
-    Q_PROPERTY(bool hasClientSecret READ hasClientSecret NOTIFY credentialsChanged)
-    Q_PROPERTY(QString redirectUri READ redirectUri CONSTANT)
-    Q_PROPERTY(bool signedIn READ signedIn NOTIFY signedInChanged)
-    Q_PROPERTY(bool loginPending READ loginPending NOTIFY loginPendingChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
 
@@ -60,17 +43,8 @@ class NestClient : public QObject
     Q_PROPERTY(double maxSetpoint READ maxSetpoint CONSTANT)
 
 public:
-    // settingsPath: an INI file instead of the app's own settings (for tests).
-    explicit NestClient(const QString &settingsPath = QString(), QObject *parent = nullptr);
-    ~NestClient() override;
+    explicit NestClient(Service *service, QObject *parent = nullptr);
 
-    bool configured() const;
-    QString projectId() const;
-    QString clientId() const;
-    bool hasClientSecret() const;
-    QString redirectUri() const;
-    bool signedIn() const;
-    bool loginPending() const;
     bool busy() const { return m_requests > 0; }
     QString error() const { return m_error; }
 
@@ -85,30 +59,16 @@ public:
     QStringList availableModes() const { return m_modes; }
     bool heatingOn() const { return mode() == QLatin1String("HEAT"); }
     bool eco() const;
-    bool ecoAvailable() const { return m_ecoModes.contains(QStringLiteral("MANUAL_ECO")); }
+    bool ecoAvailable() const { return m_ecoAvailable; }
     double ecoHeat() const { return m_ecoHeat; }
     QString hvac() const { return m_hvac; }
     bool canChangeSetpoint() const;
-    QDateTime lastUpdate() const { return m_lastUpdate; }
+    QDateTime lastUpdate() const { return m_lastUpdate; }   // when the daemon last heard from Google
     double minSetpoint() const { return 9.0; }
     double maxSetpoint() const { return 32.0; }
 
     // Rounds to the thermostat's half degrees, within its range.
     static double roundSetpoint(double celsius);
-
-    // An empty secret keeps the one there is. Changing anything signs out.
-    Q_INVOKABLE void setCredentials(const QString &projectId, const QString &clientId,
-                                    const QString &clientSecret);
-    // The newest client_secret_*.json in Downloads or Documents, or "".
-    Q_INVOKABLE QString findClientSecretFile() const;
-    // {clientId, clientSecret} from a client_secret_*.json file, or {error}.
-    Q_INVOKABLE QVariantMap readClientSecretFile(const QString &path) const;
-
-    // The address to open in the browser, or "" (error says why).
-    Q_INVOKABLE QString beginLogin();
-    Q_INVOKABLE bool finishLogin(const QString &redirectedUrl);
-    Q_INVOKABLE void cancelLogin();
-    Q_INVOKABLE void signOut();
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void setSetpoint(double celsius);
@@ -119,34 +79,21 @@ public:
     void setApplicationActive(bool active);
 
     // For tests.
-    NestAuth *auth() const { return m_auth; }
-    void setApiBase(const QUrl &base) { m_apiBase = base; }
-    void setLoginPort(quint16 port) { m_loginPort = port; }
     void setCommandDelay(int msec);
     void setHoldTime(int msec) { m_holdTime = msec; }
 
 signals:
-    void credentialsChanged();
-    void signedInChanged();
-    void loginPendingChanged();
-    void loggedIn();
-    void loginFailed(const QString &error);
     void busyChanged();
     void errorChanged();
     void thermostatChanged();
 
 private:
-    using ApiCallback = std::function<void(const NestHttp::Result &)>;
-    void api(const QByteArray &verb, const QString &path, const QJsonObject &body,
-             const ApiCallback &done, bool retried = false);
-    void requestStarted();
-    void requestFinished();
+    void addRequests(int count);
     // A refused command stays shown for a while; a good refresh doesn't hide it.
     void setError(const QString &error, bool fromCommand = false);
-    void clearRefreshError();
+    void setRefreshError(const QString &error);
 
-    void listDevices();
-    void applyDevice(const QJsonObject &device);
+    void apply(const QJsonObject &thermostat);
     void clearThermostat();
 
     // A value shown before the thermostat reports it.
@@ -159,22 +106,20 @@ private:
     };
     void hold(const QString &field, const QVariant &value);
     QVariant held(const QString &field, const QVariant &reported) const;
-    void sendCommand(const QString &field, const QString &command, const QJsonObject &params);
+    // field is what the hold and the daemon's command are called: setpoint, mode or eco.
+    void sendCommand(const QString &field, const QJsonValue &value);
     void sendSetpoint();
     void updatePolling();
 
-    QSettings *m_settings;
-    QNetworkAccessManager *m_nam;
-    NestAuth *m_auth;
-    QUrl m_apiBase;
-    quint16 m_loginPort;
+    Service *m_service;
     int m_requests = 0;
     QString m_error;
     bool m_errorFromCommand = false;
-    QString m_deviceName;
     bool m_refreshing = false;
+    int m_connection = 0;   // counts changes of address, token and certificate
     bool m_active = false;
     int m_holdTime = 20000;
+    QDateTime m_lastTry;
 
     QTimer *m_pollTimer;
     QTimer *m_setpointTimer;
@@ -190,8 +135,8 @@ private:
     double m_setpoint;
     QString m_mode;
     QStringList m_modes;
-    QString m_ecoMode;
-    QStringList m_ecoModes;
+    bool m_eco = false;
+    bool m_ecoAvailable = false;
     double m_ecoHeat;
     QString m_hvac;
     QDateTime m_lastUpdate;

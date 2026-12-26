@@ -2,31 +2,21 @@
 
 Native Google Nest thermostat app for Sailfish OS. Work in progress.
 
-Talks to the thermostat through Google's
-[Smart Device Management API](https://developers.google.com/nest/device-access): room temperature
-and humidity, the setpoint (a dial, buttons, or the cover's −/+), heating on and off, and eco. The
-API only pushes changes through Pub/Sub, so the app polls: every minute while it's in front, every
-five while only the cover shows.
+Shows and controls the thermostat (room temperature and humidity, the setpoint with a dial, buttons or
+the cover's −/+, heating on and off, eco) and edits its heating schedules.
 
-## What you need from Google
+It does so through a service of your own,
+[nest-schedules](https://codeberg.org/readefries/nest-schedules), which holds the Google account, talks
+to Google's Smart Device Management API and runs the schedules. The app knows nothing about Google. It
+asks the service every minute while it's in front, every five while only the cover shows.
 
-Everyone needs their own:
+## Setting up
 
-1. **Device Access project** at <https://console.nest.google.com/device-access> (one-time US$5),
-   with a personal Google account (Workspace accounts can't).
-2. **Google Cloud project** with the *Smart Device Management API* enabled, and an **OAuth client**
-   of type *Web application* with these authorized redirect URIs:
-   - `http://127.0.0.1:8765/` (the app)
-   - `https://www.google.com` (for `tools/nest_auth.py`)
-3. The OAuth client's ID entered in the Device Access project.
-4. The consent screen (Google Auth Platform → Audience) **In production**. In *Testing*, refresh
-   tokens expire after 7 days. Unverified is fine; Google warns once while signing in.
-
-In the app: enter the Device Access project ID, and the client ID and secret, or put the
-`client_secret_*.json` from Google Cloud in Downloads and pick it up from there. *Sign in with
-Google* opens the browser on Nest's consent page; pick the thermostat there. Google then sends the
-browser back to `127.0.0.1:8765`, where the app is listening. If the browser can't get there, copy
-the address it ended on into the app.
+1. Run the service; its README says what you need from Google. `tools/nest_auth.py` here does the
+   one-time sign in.
+2. In the app: its address and the `api_token` from its configuration.
+3. To use it away from home without a VPN: have the server in front of the service ask for a client
+   certificate, put the `.p12` in Downloads and import it in the app's settings.
 
 ## Layout
 
@@ -34,23 +24,18 @@ the address it ended on into the app.
 |---------|------|
 | `core/` | Static library, Qt Core/Network only, so it's testable on its own. |
 | `app/`  | `harbour-nestcontrol`, the Silica UI. Sailjail permissions: `Internet`, `Downloads`. |
-| `tests/`| Qt Test suite for `core`, against a pretend Google (`tests/common/fakegoogle.h`) and a TLS server that wants a client certificate (`fakemtls.h`, with throwaway keys from `mtls/generate.sh`). |
-| `tools/nest_auth.py` | Signs in and talks to the API from the command line, to try things out. |
+| `tests/`| Qt Test suite for `core`, against a pretend service (`tests/common/fakeservice.h`) and a TLS server that wants a client certificate (`fakemtls.h`, with throwaway keys from `mtls/generate.sh`). |
+| `tools/nest_auth.py` | Signs in with Google for the service, and talks to the API from the command line. |
 
 What's in `core/`:
 
-- `NestAuth`: OAuth. Builds the partner connection URL, catches the redirect on a loopback
-  listener (or takes the pasted address), exchanges the code, and hands out access tokens,
-  refreshing them when needed. `invalid_grant` on refresh means signed out.
-- `NestClient`: what QML sees as `nest`. Keeps credentials and the refresh token in settings,
-  finds the first thermostat shared with the app, polls it, and sends commands. Changes show
-  right away and are held for a while after the command, since the API reports the old value for
-  a moment; a dragged setpoint is sent once it stops moving. A 401 gets a new token and one retry.
-- `ScheduleClient`: what QML sees as `sched`, the schedules of the nest-schedules daemon.
-- `ClientCert`: the client certificate (mutual TLS) for the server in front of that daemon, imported
-  from a `.p12` in Downloads, so that schedules work away from home without a VPN. Google never
+- `Service`: what QML sees as `service`. Address, API token and client certificate, and every request.
+- `ClientCert`: the client certificate (mutual TLS), imported from a `.p12`. Only the service's server
   gets to see it.
-- `NestHttp`: reads Google's two error shapes, and a timeout Qt 5.6 doesn't have.
+- `NestClient`: what QML sees as `nest`, the thermostat. Changes show right away and are held for a
+  while after the command, since Google reports the old value for a moment; a dragged setpoint is
+  sent once it stops moving.
+- `ScheduleClient`: what QML sees as `sched`, the schedules.
 
 Sailfish OS ships Qt 5.6: don't use newer Qt APIs.
 

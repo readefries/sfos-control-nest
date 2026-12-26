@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../components/format.js" as Format
 
 // Schedule list of the nest-schedules daemon on the router. The daemon executes
 // the entries against the thermostat; here they are only edited over its REST API.
@@ -32,13 +33,13 @@ Page {
             Label {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
-                visible: sched.status.thermostat !== undefined && sched.status.thermostat !== null
+                visible: nest.loaded
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.secondaryHighlightColor
-                text: sched.status.thermostat
-                      ? qsTr("Now: %1 °C, setpoint %2 °C, %3").arg(sched.status.thermostat.ambientCelsius)
-                          .arg(sched.status.thermostat.heatCelsius).arg(sched.status.thermostat.mode)
-                      : ""
+                text: nest.eco ? qsTr("Now: %1, eco").arg(Format.temperature(nest.ambient))
+                    : !nest.heatingOn ? qsTr("Now: %1, off").arg(Format.temperature(nest.ambient))
+                    : qsTr("Now: %1, set to %2").arg(Format.temperature(nest.ambient))
+                          .arg(Format.temperature(nest.setpoint))
             }
             SectionHeader {
                 text: qsTr("Schedules")
@@ -54,10 +55,6 @@ Page {
             MenuItem {
                 text: qsTr("Refresh")
                 onClicked: sched.refresh()
-            }
-            MenuItem {
-                text: qsTr("Service settings")
-                onClicked: pageStack.push(Qt.resolvedUrl("ScheduleServicePage.qml"))
             }
         }
 
@@ -102,9 +99,8 @@ Page {
         }
 
         ViewPlaceholder {
-            enabled: list.count === 0 && !sched.busy
-            text: sched.configured ? qsTr("No schedules yet")
-                                   : qsTr("Set the schedule service address in Service settings")
+            enabled: list.count === 0 && !sched.busy && sched.error === ""
+            text: qsTr("No schedules yet")
         }
     }
 

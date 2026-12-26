@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// harbour-nestcontrol: the Silica UI on top of NestClient, which signs in with Google and talks to
-// the thermostat through the Smart Device Management API.
+// harbour-nestcontrol: the Silica UI for the nest-schedules daemon, which
+// runs at home and does the talking to Google.
 
 #include "nestclient.h"
 #include "scheduleclient.h"
+#include "service.h"
 
 #include <sailfishapp.h>
 
@@ -22,17 +23,16 @@ int main(int argc, char *argv[])
     app->setApplicationName(QStringLiteral("harbour-nestcontrol"));
     app->setApplicationVersion(QStringLiteral(NESTCONTROL_VERSION));
 
-    qmlRegisterUncreatableType<NestClient>("harbour.nestcontrol", 1, 0, "NestClient",
-                                           QStringLiteral("use the global \"nest\""));
-
-    NestClient nest;
-    ScheduleClient sched;
+    Service service;
+    NestClient nest(&service);
+    ScheduleClient sched(&service);
     QObject::connect(app.data(), &QGuiApplication::applicationStateChanged, &nest,
                      [&nest](Qt::ApplicationState state) {
         nest.setApplicationActive(state == Qt::ApplicationActive);
     });
 
     QScopedPointer<QQuickView> view(SailfishApp::createView());
+    view->rootContext()->setContextProperty(QStringLiteral("service"), &service);
     view->rootContext()->setContextProperty(QStringLiteral("nest"), &nest);
     view->rootContext()->setContextProperty(QStringLiteral("sched"), &sched);
     view->rootContext()->setContextProperty(QStringLiteral("appVersion"), app->applicationVersion());

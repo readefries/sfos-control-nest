@@ -7,8 +7,7 @@ Icon=harbour-nestcontrol
 Exec=harbour-nestcontrol
 
 [X-Sailjail]
-# Internet: Google's OAuth and Smart Device Management API, and the sign in listener on
-# 127.0.0.1. Downloads: to pick up the client_secret_*.json from Google Cloud.
+# Internet: the nest-schedules service. Downloads: to pick up the client certificate.
 Permissions=Internet;Downloads
 OrganizationName=nl.readefries
 ApplicationName=harbour-nestcontrol

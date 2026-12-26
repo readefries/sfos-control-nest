@@ -73,7 +73,7 @@ private:
                   + peer.subjectInfo(QSslCertificate::CommonName).join(QString()).toLatin1());
             const bool known = !peer.isNull() && peer == m_known;
             const QByteArray body = !known ? "Forbidden" : !token ? "{\"ok\":false}"
-                    : "{\"ok\":true,\"schedules\":[{\"name\":\"night\"}]}";
+                    : "{\"ok\":true,\"schedules\":[{\"name\":\"night\"}],\"thermostat\":{\"name\":\"Nest\"}}";
             // Kept open, like Caddy does: the client must not reuse it after an import.
             socket->write(QByteArray(!known ? "HTTP/1.1 403 Forbidden"
                                      : !token ? "HTTP/1.1 401 Unauthorized" : "HTTP/1.1 200 OK")
