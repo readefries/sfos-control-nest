@@ -9,7 +9,8 @@ HEADERS += \
     nestauth.h \
     nestclient.h \
     nesthttp.h \
-    scheduleclient.h
+    scheduleclient.h \
+    settingspath.h
 
 SOURCES += \
     nestauth.cpp \

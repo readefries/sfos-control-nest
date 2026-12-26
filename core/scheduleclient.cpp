@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "scheduleclient.h"
+#include "settingspath.h"
 
 #include <QBuffer>
 #include <QJsonArray>
@@ -23,8 +24,8 @@ static QString key(const char *k)
 
 ScheduleClient::ScheduleClient(const QString &settingsPath, QObject *parent)
     : QObject(parent)
-    , m_settings(settingsPath.isEmpty() ? new QSettings(this)
-                                        : new QSettings(settingsPath, QSettings::IniFormat, this))
+    , m_settings(new QSettings(settingsPath.isEmpty() ? defaultSettingsPath() : settingsPath,
+                               QSettings::IniFormat, this))
     , m_nam(new QNetworkAccessManager(this))
 {
     // The Caddy HTTPS site on the router (real cert for nest.xs4some.nl,

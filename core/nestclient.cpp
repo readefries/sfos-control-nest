@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "nestclient.h"
+#include "settingspath.h"
 #include "nestauth.h"
 
 #include <QDir>
@@ -48,8 +49,8 @@ QStringList strings(const QJsonValue &value)
 
 NestClient::NestClient(const QString &settingsPath, QObject *parent)
     : QObject(parent)
-    , m_settings(settingsPath.isEmpty() ? new QSettings(this)
-                                        : new QSettings(settingsPath, QSettings::IniFormat, this))
+    , m_settings(new QSettings(settingsPath.isEmpty() ? defaultSettingsPath() : settingsPath,
+                               QSettings::IniFormat, this))
     , m_nam(new QNetworkAccessManager(this))
     , m_auth(new NestAuth(m_nam, this))
     , m_apiBase(QStringLiteral("https://smartdevicemanagement.googleapis.com/v1/"))
