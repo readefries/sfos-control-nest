@@ -1,0 +1,14 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+<!-- format.js is the phone's, under the path the QML expects. -->
+<qresource prefix="/">
+    <file>qml/Main.qml</file>
+    <file>qml/components/ThermostatDial.qml</file>
+    <file>qml/pages/ScheduleDialog.qml</file>
+    <file>qml/pages/SchedulesPage.qml</file>
+    <file>qml/pages/SettingsPage.qml</file>
+    <file>qml/pages/ThermostatPage.qml</file>
+    <file alias="qml/components/format.js">../app/qml/components/format.js</file>
+    <file alias="icons/nestcontrol.svg">icons/nl.readefries.NestControl.svg</file>
+</qresource>
+</RCC>

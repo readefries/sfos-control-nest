@@ -35,7 +35,6 @@ int main(int argc, char *argv[])
     view->rootContext()->setContextProperty(QStringLiteral("service"), &service);
     view->rootContext()->setContextProperty(QStringLiteral("nest"), &nest);
     view->rootContext()->setContextProperty(QStringLiteral("sched"), &sched);
-    view->rootContext()->setContextProperty(QStringLiteral("appVersion"), app->applicationVersion());
     view->setSource(SailfishApp::pathToMainQml());
     view->show();
     nest.refresh();

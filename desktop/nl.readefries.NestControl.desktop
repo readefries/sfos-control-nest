@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Nest Control
+GenericName=Thermostat
+GenericName[nl]=Thermostaat
+Comment=Control a Nest thermostat
+Comment[nl]=Bedien een Nest-thermostaat
+Icon=nl.readefries.NestControl
+Exec=nestcontrol
+Categories=Utility;Qt;KDE;
+Keywords=nest;thermostat;heating;temperature;
+StartupWMClass=nestcontrol

@@ -1,0 +1,35 @@
+# The desktop app as a Flatpak, on KDE's runtime (Qt 6, Kirigami, Breeze). scripts/flatpak.sh
+# builds and installs it.
+id: nl.readefries.NestControl
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: nestcontrol
+finish-args:
+  # The nest-schedules service. Certificate files come through the file chooser portal.
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+modules:
+  - name: nestcontrol
+    buildsystem: simple
+    build-commands:
+      - qmake PREFIX=${FLATPAK_DEST} harbour-nestcontrol.pro
+      - make -j${FLATPAK_BUILDER_N_JOBS}
+      # The core's tests, against the pretend service on loopback.
+      - QT_QPA_PLATFORM=offscreen tests/core/tst_nestcontrol -silent
+      - make install
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - .git
+          - build-aarch64
+          - build-aarch64.default
+          - .flatpak-builder
+          - flatpak-build
+          # Personal: tools/nest_auth.py's tokens and device list
+          - .nest_tokens.json
+          - devices.json
