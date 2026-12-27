@@ -194,5 +194,15 @@ Kirigami.ScrollablePage {
             Kirigami.FormData.label: qsTr("Version")
             text: Qt.application.version
         }
+        QQC2.Label {
+            Kirigami.FormData.label: qsTr("License")
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+            wrapMode: Text.Wrap
+            text: qsTr("Free software under the GNU Affero General Public License, version 3 or later.")
+        }
+        Kirigami.UrlButton {
+            Kirigami.FormData.label: qsTr("Source code")
+            url: "https://github.com/readefries/sfos-control-nest"
+        }
     }
 }

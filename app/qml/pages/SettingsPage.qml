@@ -195,9 +195,29 @@ Page {
             SectionHeader {
                 text: qsTr("About")
             }
-            DetailItem {
-                label: qsTr("Version")
-                value: appVersion
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.secondaryHighlightColor
+                text: "Nest Control " + Qt.application.version + "\n"
+                      + qsTr("Free software under the GNU Affero General Public License, version 3 or later.")
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.WrapAnywhere
+                font.pixelSize: Theme.fontSizeExtraSmall
+                color: Theme.secondaryColor
+                text: sourceButton.url
+            }
+            Button {
+                id: sourceButton
+                readonly property string url: "https://github.com/readefries/sfos-control-nest"
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Source code")
+                onClicked: Qt.openUrlExternally(url)
             }
         }
     }
