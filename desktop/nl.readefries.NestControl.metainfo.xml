@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>nl.readefries.NestControl</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <name>Nest Control</name>
+  <summary>Control a Nest thermostat</summary>
+  <description>
+    <p>
+      Shows the room temperature and humidity, changes the setpoint, switches heating and eco on and
+      off, and edits the heating schedules. Needs your own nest-schedules service, which talks to
+      Google.
+    </p>
+  </description>
+  <launchable type="desktop-id">nl.readefries.NestControl.desktop</launchable>
+  <url type="homepage">https://github.com/readefries/sfos-control-nest</url>
+  <developer id="nl.readefries">
+    <name>Hendrik Bruinsma</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-27"/>
+  </releases>
+</component>
